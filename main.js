@@ -15,6 +15,7 @@
   const continueBtn = document.getElementById('continue');
   const retryBtn = document.getElementById('retry');
   const rulesEl = document.getElementById('rules');
+  const dialogs = [...document.querySelectorAll('dialog')];
 
   // localStorage can be unavailable (e.g. blocked by the browser).
   const storage = {
@@ -36,6 +37,7 @@
 
   const game = new Game();
   let best = Number(storage.get(BEST_KEY)) || 0;
+  const leaderboard = window.Leaderboard.create({ storage, getBest: () => best });
   const tileEls = new Map(); // tile id -> element
   let pending = null; // second half of the current move animation
 
@@ -105,6 +107,7 @@
       }
       if (added) createTile(added);
       updateOverlay();
+      if (game.over) leaderboard.gameOver();
     };
     pending = { finish, timer: setTimeout(finishPending, SLIDE_MS) };
   }
@@ -141,6 +144,7 @@
   }
 
   function newGame() {
+    leaderboard.sync(); // keep a good score even if the game wasn't finished
     game.reset();
     storage.set(STATE_KEY, game.save());
     drawAll();
@@ -154,7 +158,7 @@
   };
 
   document.addEventListener('keydown', (event) => {
-    if (rulesEl.open) return; // don't move tiles behind the rules
+    if (dialogs.some((dialog) => dialog.open)) return; // don't move tiles behind a window
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const direction = KEYS[event.code];
     if (!direction) return;
@@ -192,15 +196,17 @@
   });
 
   document.getElementById('how-to').addEventListener('click', () => rulesEl.showModal());
-  rulesEl.addEventListener('click', (event) => {
-    // Clicks on the dimmed background land on the dialog itself, outside its box.
-    if (event.target !== rulesEl) return;
-    const box = rulesEl.getBoundingClientRect();
-    const inside =
-      event.clientX >= box.left && event.clientX <= box.right &&
-      event.clientY >= box.top && event.clientY <= box.bottom;
-    if (!inside) rulesEl.close();
-  });
+  for (const dialog of dialogs) {
+    dialog.addEventListener('click', (event) => {
+      // Clicks on the dimmed background land on the dialog itself, outside its box.
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect();
+      const inside =
+        event.clientX >= box.left && event.clientX <= box.right &&
+        event.clientY >= box.top && event.clientY <= box.bottom;
+      if (!inside) dialog.close();
+    });
+  }
 
   // ---------- Start ----------
 

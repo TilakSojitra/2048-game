@@ -20,6 +20,7 @@
       <p>
         Join the tiles to reach <b>2048</b>.
         <button id="how-to" class="link" type="button">How to play</button>
+        <button id="open-leaderboard" class="link" type="button">Leaderboard</button>
       </p>
       <button id="new-game" type="button">New game</button>
     </div>
@@ -60,7 +61,27 @@
     <form method="dialog"><button>Got it</button></form>
   </dialog>
 
+  <dialog id="leaderboard" class="rules" aria-labelledby="leaderboard-title">
+    <h2 id="leaderboard-title">Leaderboard</h2>
+    <form id="name-form" class="name-form">
+      <label for="name-input">Pick a nickname to join</label>
+      <div>
+        <input id="name-input" maxlength="12" autocomplete="off" required>
+        <button>Save</button>
+      </div>
+      <small>Everyone can see your nickname and best score, so don't use your full name.</small>
+    </form>
+    <p id="player" hidden>
+      Playing as <b id="player-name"></b>.
+      <button id="change-name" class="link" type="button">Change</button>
+    </p>
+    <ol id="leaderboard-list" class="leaderboard-list"></ol>
+    <p id="leaderboard-status" role="status"></p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+
   <script src="game.js"></script>
+  <script src="leaderboard.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
