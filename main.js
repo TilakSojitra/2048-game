@@ -14,6 +14,7 @@
   const messageEl = document.getElementById('message');
   const continueBtn = document.getElementById('continue');
   const retryBtn = document.getElementById('retry');
+  const rulesEl = document.getElementById('rules');
 
   // localStorage can be unavailable (e.g. blocked by the browser).
   const storage = {
@@ -153,6 +154,7 @@
   };
 
   document.addEventListener('keydown', (event) => {
+    if (rulesEl.open) return; // don't move tiles behind the rules
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const direction = KEYS[event.code];
     if (!direction) return;
@@ -187,6 +189,17 @@
     game.keepPlaying = true;
     storage.set(STATE_KEY, game.save());
     updateOverlay();
+  });
+
+  document.getElementById('how-to').addEventListener('click', () => rulesEl.showModal());
+  rulesEl.addEventListener('click', (event) => {
+    // Clicks on the dimmed background land on the dialog itself, outside its box.
+    if (event.target !== rulesEl) return;
+    const box = rulesEl.getBoundingClientRect();
+    const inside =
+      event.clientX >= box.left && event.clientX <= box.right &&
+      event.clientY >= box.top && event.clientY <= box.bottom;
+    if (!inside) rulesEl.close();
   });
 
   // ---------- Start ----------
