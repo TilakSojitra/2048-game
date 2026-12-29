@@ -1,0 +1,50 @@
+/* Styles for the home page only. Shared ones are in style.css. */
+
+h1 { font-size: clamp(2.25rem, 11vw, 3.5rem); }
+
+.games { display: grid; gap: 16px; margin: 20px 0 0; padding: 0; list-style: none; }
+
+.games a {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 10px;
+  background: #efe7da;
+  color: var(--text-dark);
+  text-decoration: none;
+  transition: background 150ms;
+}
+.games a:hover { background: #e6dccf; }
+.games a:focus-visible { border-radius: 10px; }
+
+.info { display: grid; gap: 4px; line-height: 1.35; }
+.info strong { font-size: 1.5rem; }
+.info small { font-size: 0.875rem; font-weight: 700; }
+.info small:empty { display: none; }
+
+.preview {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(2, 40px);
+  gap: 5px;
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--board);
+}
+.preview i {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border-radius: 4px;
+  background: var(--button);
+  color: #d9c9b8;
+  font-size: 1.1rem;
+  font-style: normal;
+  font-weight: 800;
+}
+.preview .up { background: #fffdf7; font-size: 1.4rem; }
+.preview .t2 { background: #eee4da; color: var(--text-dark); }
+.preview .t4 { background: #ede0c8; color: var(--text-dark); }
+.preview .t8 { background: #f2b179; color: #4a3423; }
+.preview .t16 { background: #f59563; color: #452413; }
