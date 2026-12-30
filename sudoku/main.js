@@ -67,6 +67,30 @@
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   }
 
+  // ---------- Leaderboard ----------
+  // Every level has its own list, with the fastest time first.
+  // The database (firestore.rules) only accepts times between these limits.
+
+  const MIN_SECONDS = 20;
+  const MAX_SECONDS = 99999;
+  const levelSelect = $('leaderboard-level');
+  const boardPath = (level) => `sudoku/${level}/players`;
+
+  function getResults() {
+    return levelIds
+      .filter((level) => bests[level] >= MIN_SECONDS && bests[level] <= MAX_SECONDS)
+      .map((level) => ({ path: boardPath(level), values: { seconds: bests[level] } }));
+  }
+
+  levelIds.forEach((level) => levelSelect.add(new Option(LEVELS[level].name, level)));
+
+  const leaderboard = window.Leaderboard.create({
+    storage,
+    getResults,
+    getBoard: () => ({ path: boardPath(levelSelect.value), sortBy: 'seconds', direction: 'asc' }),
+    formatResult: ({ seconds }) => formatTime(seconds),
+  });
+
   // ---------- Drawing ----------
 
   const cellEls = Array.from({ length: 81 }, (_, i) => {
@@ -157,6 +181,7 @@
   function show(newGame) {
     game = newGame;
     noting = false;
+    levelSelect.value = game.level; // the leaderboard opens on the level being played
     clock.reset(game.seconds);
     clock.update();
     save();
@@ -221,6 +246,7 @@
     if (isBest) {
       bests[game.level] = seconds;
       storage.set(BEST_KEY, bests);
+      leaderboard.sync();
       draw();
     }
     const harder = LEVELS[levelIds[levelIds.indexOf(game.level) + 1]];
@@ -286,6 +312,8 @@
     $('rules').showModal();
     clock.update();
   });
+  $('win-leaderboard').addEventListener('click', () => leaderboard.open());
+  levelSelect.addEventListener('change', () => leaderboard.refresh());
   $('play-again').addEventListener('click', () => {
     $('win').close();
     show(new SudokuGame(game.level));

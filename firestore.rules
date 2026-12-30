@@ -64,6 +64,28 @@ service cloud.firestore {
         && request.resource.data.rank <= resource.data.rank;
       allow delete: if isOwner(uid);
     }
+
+    // ---------- Sudoku: the fastest time wins ----------
+    match /sudoku/{level}/players/{uid} {
+      function isValid() {
+        let d = request.resource.data;
+        return level in ['easy', 'medium', 'hard']
+          && d.keys().hasOnly(['name', 'seconds', 'updatedAt'])
+          && d.keys().hasAll(['name', 'seconds', 'updatedAt'])
+          && hasNameAndTime(d)
+          && d.seconds is int
+          && d.seconds >= 20      // nobody can fill the board faster than this
+          && d.seconds <= 99999;
+      }
+
+      allow get: if true;
+      allow list: if request.query.limit <= 10;
+      allow create: if isOwner(uid) && isValid();
+      allow update: if isOwner(uid) && isValid()
+        && request.resource.data.seconds <= resource.data.seconds;
+      allow delete: if isOwner(uid);
+    }
+
     // Everything else stays locked.
   }
 }

@@ -22,6 +22,7 @@
       <p>
         Fill every row, column and box with 1 to 9.
         <button id="how-to" class="link" type="button">How to play</button>
+        <button id="open-leaderboard" class="link" type="button">Leaderboard</button>
       </p>
       <button id="new-game" type="button">New game</button>
     </div>
@@ -47,6 +48,7 @@
       <li><b>Play:</b> tap an empty cell, then tap a number below the board.</li>
       <li><b>Notes:</b> turn on Notes to write small “maybe” numbers in a cell.</li>
       <li><b>No guessing:</b> every puzzle has one answer, and you can always find it with logic.</li>
+      <li><b>Best result:</b> the fastest time wins. The clock stops and the numbers are hidden while a window like this is open.</li>
     </ol>
     <p><b>Keyboard:</b> move with the arrow keys and type 1 to 9. Backspace erases, N turns Notes on or off, and Ctrl+Z (⌘Z on a Mac) undoes.</p>
     <form method="dialog"><button>Got it</button></form>
@@ -66,12 +68,37 @@
     <p id="win-text"></p>
     <p id="win-best" hidden><b>That's a new best time!</b></p>
     <form method="dialog">
-      <button id="play-again" type="button" autofocus>Play again</button>
+      <button id="win-leaderboard" class="link" type="button">Leaderboard</button>
+      <button id="play-again" class="quiet" type="button" autofocus>Play again</button>
       <button id="harder" type="button"></button>
     </form>
   </dialog>
 
+  <dialog id="leaderboard" class="rules" aria-labelledby="leaderboard-title">
+    <h2 id="leaderboard-title">Leaderboard</h2>
+    <form id="name-form" class="name-form">
+      <label for="name-input">Pick a nickname to join</label>
+      <div>
+        <input id="name-input" maxlength="12" autocomplete="off" required>
+        <button>Save</button>
+      </div>
+      <small>Everyone can see your nickname and best times, so don't use your full name.</small>
+    </form>
+    <p id="player" hidden>
+      Playing as <b id="player-name"></b>.
+      <button id="change-name" class="link" type="button">Change</button>
+    </p>
+    <p>
+      <label for="leaderboard-level">Level</label>
+      <select id="leaderboard-level"></select>
+    </p>
+    <ol id="leaderboard-list" class="leaderboard-list"></ol>
+    <p id="leaderboard-status" role="status"></p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+
   <script src="game.js"></script>
+  <script src="../leaderboard.js"></script>
   <script src="main.js"></script>
 </body>
 </html>

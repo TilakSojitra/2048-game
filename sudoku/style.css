@@ -61,6 +61,10 @@ button[aria-pressed="true"]:hover { background: var(--button); color: #fff; }
 .board .cell.is-selected, .board .cell:focus-visible { outline: 3px solid #3b82c4; outline-offset: -3px; }
 .board.is-won .cell { background: #dcecd3; outline: none; }
 
+/* The clock is paused while a window is open, so the numbers are hidden too. */
+body:has(dialog[open]) .board:not(.is-won) .cell { color: transparent; }
+body:has(dialog[open]) .board:not(.is-won) .marks { visibility: hidden; }
+
 .marks {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -89,6 +93,7 @@ button:disabled, button:disabled:hover { opacity: 0.4; cursor: default; }
 #win form, #confirm form {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
 }

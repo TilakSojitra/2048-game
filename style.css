@@ -110,6 +110,15 @@ button.link:hover { background: none; color: #000; }
 }
 .name-form input:focus-visible { outline: 3px solid #3b82c4; outline-offset: 1px; }
 
+#leaderboard-level {
+  padding: 6px 8px;
+  border: 2px solid var(--button);
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
 .rules .leaderboard-list { margin: 16px 0; padding: 0; list-style: none; counter-reset: rank; }
 .rules .leaderboard-list li {
   display: flex;
