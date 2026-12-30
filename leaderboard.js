@@ -3,6 +3,7 @@
 //   getResults()    the player's best results: [{ path, values }]
 //   getBoard()      the list to show: { path, sortBy, direction }
 //   formatResult()  the text shown next to a name
+//   onRemoved()     optional: this player's entry was deleted from the database
 (function () {
   // These values are public by design. firestore.rules is what protects the data.
   const CONFIG = {
@@ -18,6 +19,7 @@
   const NAME_KEY = '2048-name';
   const SKIP_KEY = '2048-name-skipped';
   const SENT_KEY = 'leaderboard-sent'; // what was last saved online, by path
+  const UID_KEY = 'leaderboard-uid'; // the user id that saved it
   const OWNED_KEY = 'leaderboard-names'; // nicknames reserved by this player
   // Keep in sync with firestore.rules.
   const NAME_PATTERN = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}_.-]*( [\p{L}\p{M}\p{N}_.-]+)*$/u;
@@ -70,6 +72,13 @@
       ...entry,
       updatedAt: dbSdk.serverTimestamp(),
     });
+    return uid;
+  }
+
+  // Returns the user id, and whether this player has an entry in a list.
+  async function findEntry(path) {
+    const { uid, db, dbSdk } = await signIn();
+    return { uid, exists: (await dbSdk.getDoc(dbSdk.doc(db, path, uid))).exists() };
   }
 
   // ---------- Nicknames ----------
@@ -115,7 +124,7 @@
 
   // ---------- Window ----------
 
-  function create({ storage, getResults, getBoard, formatResult }) {
+  function create({ storage, getResults, getBoard, formatResult, onRemoved }) {
     const dialog = document.getElementById('leaderboard');
     const listEl = document.getElementById('leaderboard-list');
     const statusEl = document.getElementById('leaderboard-status');
@@ -133,6 +142,7 @@
     const getName = () => storage.get(NAME_KEY) || '';
     let queue = Promise.resolve();
     let latestRefresh = 0;
+    let checkedRemoved = false;
     let nameTaken = false; // the saved nickname turned out to be someone else's
 
     // Runs one task at a time. A failure must not block later ones.
@@ -147,6 +157,23 @@
       const key = nameKey(name);
       const owned = storage.get(OWNED_KEY) || [];
       if (!owned.includes(key)) storage.set(OWNED_KEY, [...owned, key]);
+    }
+
+    // If the site owner deleted this player's entry, forget it. Otherwise the
+    // browser would keep waiting for a score that beats the deleted one.
+    async function checkRemoved() {
+      if (!onRemoved || checkedRemoved) return;
+      const { path } = getBoard();
+      const { [path]: entry, ...others } = storage.get(SENT_KEY) || {};
+      if (entry) {
+        const { uid, exists } = await findEntry(path);
+        if (!exists) {
+          const sameUser = [null, uid].includes(storage.get(UID_KEY));
+          storage.set(SENT_KEY, others);
+          if (sameUser) onRemoved(entry); // with a new user id, it's just sent again
+        }
+      }
+      checkedRemoved = true; // once per visit is enough
     }
 
     // Everything that should be online: this game's results, and what was
@@ -165,6 +192,7 @@
       return enqueue(async () => {
         const name = getName();
         if (!name) return;
+        await checkRemoved();
         const key = nameKey(name);
         const isSent = ([path, entry]) =>
           JSON.stringify((storage.get(SENT_KEY) || {})[path]) === JSON.stringify(entry);
@@ -184,7 +212,7 @@
         for (const [path, entry] of unsent) {
           const sent = storage.get(SENT_KEY) || {};
           try {
-            await saveResult(path, entry);
+            storage.set(UID_KEY, await saveResult(path, entry));
             storage.set(SENT_KEY, { ...sent, [path]: entry });
           } catch (error) {
             failure = error; // still try the other results

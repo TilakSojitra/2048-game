@@ -43,19 +43,28 @@
     getResults,
     getBoard: () => ({ path: 'scores', sortBy: 'score', direction: 'desc' }),
     formatResult: ({ score }) => Number(score).toLocaleString(),
+    onRemoved({ score }) {
+      storage.set(ONLINE_KEY, null);
+      // The game that made the deleted score may still be on the board.
+      if (game.score >= score) {
+        removed = true;
+        saveGame();
+      }
+    },
   });
 
   // ---------- Fair play ----------
   // Bots can play and keep their own best score, but don't get on the leaderboard.
 
   let fair;
+  let removed = false; // this game's score was deleted from the leaderboard
 
   function startFairPlay(saved) {
     fair = new window.FairPlay(saved, window.FairPlay.isTool(navigator));
   }
 
   function saveGame() {
-    storage.set(STATE_KEY, { ...game.save(), play: fair.save() });
+    storage.set(STATE_KEY, { ...game.save(), play: fair.save(), removed });
   }
 
   // Games saved before moves were counted: work out about how many it took.
@@ -68,7 +77,7 @@
 
   function getResults() {
     let online = storage.get(ONLINE_KEY);
-    if (game.score > (online?.score || 0) && !fair.automated) {
+    if (game.score > (online?.score || 0) && !fair.automated && !removed) {
       online = { score: game.score, moves: fair.moves, seconds: fair.seconds };
       storage.set(ONLINE_KEY, online);
     }
@@ -195,6 +204,7 @@
     leaderboard.sync(); // keep a good score even if the game wasn't finished
     game.reset();
     startFairPlay();
+    removed = false;
     saveGame();
     drawAll();
   }
@@ -261,6 +271,7 @@
 
   const saved = storage.get(STATE_KEY);
   const continued = game.load(saved); // keeps the fresh game if nothing was saved
+  removed = Boolean(continued && saved.removed);
   startFairPlay(continued ? saved.play || estimatePlay() : null);
   drawAll();
 })();
