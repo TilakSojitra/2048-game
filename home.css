@@ -48,3 +48,5 @@ h1 { font-size: clamp(2.25rem, 11vw, 3.5rem); }
 .preview .t4 { background: #ede0c8; color: var(--text-dark); }
 .preview .t8 { background: #f2b179; color: #4a3423; }
 .preview .t16 { background: #f59563; color: #452413; }
+.preview .num { background: #fffdf7; color: #3d3731; }
+.preview .mine { background: #f4d675; }

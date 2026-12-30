@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sudoku</title>
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game">
+    <p class="back-link"><a href="../index.html">← All games</a></p>
+    <header class="top">
+      <h1>Sudoku</h1>
+      <div class="scores">
+        <div class="score-box"><span>Time</span><strong id="time">0:00</strong></div>
+        <div class="score-box"><span>Best</span><strong id="best">–</strong></div>
+      </div>
+    </header>
+
+    <div class="bar">
+      <p>
+        Fill every row, column and box with 1 to 9.
+        <button id="how-to" class="link" type="button">How to play</button>
+      </p>
+      <button id="new-game" type="button">New game</button>
+    </div>
+
+    <div id="levels" class="levels" role="group" aria-label="Difficulty"></div>
+
+    <div id="board" class="board" role="group" aria-label="Sudoku board"></div>
+
+    <div class="tools">
+      <button id="undo" class="quiet" type="button">Undo</button>
+      <button id="erase" class="quiet" type="button">Erase</button>
+      <button id="notes" class="quiet" type="button" aria-pressed="false">Notes: off</button>
+    </div>
+    <div id="pad" class="pad" role="group" aria-label="Numbers"></div>
+    <p id="announce" class="sr-only" role="status"></p>
+  </main>
+
+  <dialog id="rules" class="rules" aria-labelledby="rules-title">
+    <h2 id="rules-title">How to play</h2>
+    <ol>
+      <li><b>Goal:</b> fill the board so every row, column and 3×3 box has the numbers 1 to 9.</li>
+      <li><b>No repeats:</b> a number can appear only once in each row, column and box. Repeats turn red.</li>
+      <li><b>Play:</b> tap an empty cell, then tap a number below the board.</li>
+      <li><b>Notes:</b> turn on Notes to write small “maybe” numbers in a cell.</li>
+      <li><b>No guessing:</b> every puzzle has one answer, and you can always find it with logic.</li>
+    </ol>
+    <p><b>Keyboard:</b> move with the arrow keys and type 1 to 9. Backspace erases, N turns Notes on or off, and Ctrl+Z (⌘Z on a Mac) undoes.</p>
+    <form method="dialog"><button>Got it</button></form>
+  </dialog>
+
+  <dialog id="confirm" class="rules" aria-labelledby="confirm-title">
+    <h2 id="confirm-title">Start a new puzzle?</h2>
+    <p id="confirm-text"></p>
+    <form method="dialog">
+      <button class="quiet" autofocus>Keep playing</button>
+      <button id="confirm-new" type="button">New puzzle</button>
+    </form>
+  </dialog>
+
+  <dialog id="win" class="rules" aria-labelledby="win-title">
+    <h2 id="win-title">You solved it! 🎉</h2>
+    <p id="win-text"></p>
+    <p id="win-best" hidden><b>That's a new best time!</b></p>
+    <form method="dialog">
+      <button id="play-again" type="button" autofocus>Play again</button>
+      <button id="harder" type="button"></button>
+    </form>
+  </dialog>
+
+  <script src="game.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>

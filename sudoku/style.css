@@ -1,0 +1,104 @@
+/* Extra styles for Sudoku. Shared ones (buttons, windows, colors) are in ../style.css. */
+
+h1 { font-size: clamp(2rem, 10vw, 3.5rem); }
+
+button.quiet { background: #e6dccf; color: var(--text-dark); }
+button.quiet:hover { background: #dacdbd; }
+button[aria-pressed="true"],
+button[aria-pressed="true"]:hover { background: var(--button); color: #fff; }
+
+.levels, .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.levels button, .tools button { padding: 8px 4px; }
+
+/* Everything on the board is sized from --size. */
+.game {
+  --size: min(480px, 100vw - 32px, max(300px, 100vh - 370px));
+  touch-action: manipulation; /* no zoom on fast taps */
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  grid-template-rows: repeat(9, 1fr);
+  width: var(--size);
+  height: var(--size);
+  margin: 12px auto;
+  border: 2px solid var(--text-dark);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.board .cell {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: solid #cbbfb1;
+  border-width: 0 1px 1px 0;
+  border-radius: 0;
+  background: #fffdf7;
+  color: #1d5f9e; /* the player's own numbers */
+  font-size: calc(var(--size) / 9 * 0.6);
+  font-weight: 500;
+  line-height: 1;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Thicker lines between the 3×3 boxes. */
+.board .cell:nth-child(9n + 3), .board .cell:nth-child(9n + 6) { border-right: 2px solid var(--text-dark); }
+.board .cell:nth-child(9n) { border-right: 0; }
+.board .cell:nth-child(n + 19):nth-child(-n + 27),
+.board .cell:nth-child(n + 46):nth-child(-n + 54) { border-bottom: 2px solid var(--text-dark); }
+.board .cell:nth-child(n + 73) { border-bottom: 0; }
+
+.board .cell.is-given { color: #3d3731; font-weight: 800; }
+.board .cell.is-near { background: #f1e8da; }
+.board .cell.is-same { background: #e3cfa6; }
+.board .cell.is-conflict { background: #f9d3cc; color: #a81f12; }
+.board .cell.is-selected { background: #f4d675; }
+.board .cell.is-selected, .board .cell:focus-visible { outline: 3px solid #3b82c4; outline-offset: -3px; }
+.board.is-won .cell { background: #dcecd3; outline: none; }
+
+.marks {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 3px; /* keeps notes clear of the outline */
+  color: #5f574f;
+  font-size: calc(var(--size) / 9 * 0.27);
+}
+
+.pad { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-top: 8px; }
+.pad button {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 0 5px;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.pad small { font-size: 0.7rem; font-weight: 500; }
+
+button:disabled, button:disabled:hover { opacity: 0.4; cursor: default; }
+
+#win form, #confirm form {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
