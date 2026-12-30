@@ -5,6 +5,7 @@
   const SWIPE_PX = 30;
   const STATE_KEY = '2048-state';
   const BEST_KEY = '2048-best';
+  const ONLINE_KEY = '2048-online'; // the best game that may go on the leaderboard
 
   const boardEl = document.getElementById('board');
   const tilesEl = document.getElementById('tiles');
@@ -39,10 +40,44 @@
   let best = Number(storage.get(BEST_KEY)) || 0;
   const leaderboard = window.Leaderboard.create({
     storage,
-    getResults: () => (best ? [{ path: 'scores', values: { score: best } }] : []),
+    getResults,
     getBoard: () => ({ path: 'scores', sortBy: 'score', direction: 'desc' }),
     formatResult: ({ score }) => Number(score).toLocaleString(),
   });
+
+  // ---------- Fair play ----------
+  // Bots can play and keep their own best score, but don't get on the leaderboard.
+
+  let fair;
+
+  function startFairPlay(saved) {
+    fair = new window.FairPlay(saved, window.FairPlay.isTool(navigator));
+  }
+
+  function saveGame() {
+    storage.set(STATE_KEY, { ...game.save(), play: fair.save() });
+  }
+
+  // Games saved before moves were counted: work out about how many it took.
+  // Each move adds 2.2 to the board on average.
+  function estimatePlay() {
+    const total = game.tiles().reduce((sum, tile) => sum + tile.value, 0);
+    const moves = Math.max(1, Math.round((total - 4) / 2.2));
+    return { moves, ms: moves * 500 };
+  }
+
+  function getResults() {
+    let online = storage.get(ONLINE_KEY);
+    if (game.score > (online?.score || 0) && !fair.automated) {
+      online = { score: game.score, moves: fair.moves, seconds: fair.seconds };
+      storage.set(ONLINE_KEY, online);
+    }
+    // Scores already online from before moves were counted stay as they are.
+    const sent = storage.get('leaderboard-sent')?.scores;
+    if (sent && !sent.moves && sent.score >= (online?.score || 0)) online = { score: sent.score };
+    return online ? [{ path: 'scores', values: online }] : [];
+  }
+
   const tileEls = new Map(); // tile id -> element
   let pending = null; // second half of the current move animation
 
@@ -126,6 +161,7 @@
     bestEl.textContent = best;
     const rows = game.values().map((row) => row.map((v) => v || 'empty').join(', '));
     boardEl.setAttribute('aria-label', `2048 board. ${rows.join('; ')}`);
+    for (const note of document.querySelectorAll('.automated-note')) note.hidden = !fair.automated;
   }
 
   function updateOverlay() {
@@ -139,19 +175,27 @@
 
   // ---------- Actions ----------
 
-  function move(direction) {
+  function move(direction, event) {
+    if (game.isPaused()) return;
     finishPending(); // fast key presses skip the rest of the last animation
     const result = game.move(direction);
+    fair.press({
+      time: performance.now(),
+      trusted: event.isTrusted,
+      held: event.repeat,
+      moved: Boolean(result),
+    });
     if (!result) return;
     animateMove(result);
     updateInfo();
-    storage.set(STATE_KEY, game.save());
+    saveGame();
   }
 
   function newGame() {
     leaderboard.sync(); // keep a good score even if the game wasn't finished
     game.reset();
-    storage.set(STATE_KEY, game.save());
+    startFairPlay();
+    saveGame();
     drawAll();
   }
 
@@ -168,7 +212,7 @@
     const direction = KEYS[event.code];
     if (!direction) return;
     event.preventDefault(); // stop the page from scrolling
-    move(direction);
+    move(direction, event);
   });
 
   let swipeStart = null;
@@ -184,8 +228,8 @@
     const dy = event.clientY - swipeStart.y;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_PX) return;
     swipeStart = null; // one move per swipe
-    if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
-    else move(dy > 0 ? 'down' : 'up');
+    if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left', event);
+    else move(dy > 0 ? 'down' : 'up', event);
   });
 
   for (const type of ['pointerup', 'pointercancel']) {
@@ -196,7 +240,7 @@
   retryBtn.addEventListener('click', newGame);
   continueBtn.addEventListener('click', () => {
     game.keepPlaying = true;
-    storage.set(STATE_KEY, game.save());
+    saveGame();
     updateOverlay();
   });
 
@@ -215,6 +259,8 @@
 
   // ---------- Start ----------
 
-  game.load(storage.get(STATE_KEY)); // keeps the fresh game if nothing was saved
+  const saved = storage.get(STATE_KEY);
+  const continued = game.load(saved); // keeps the fresh game if nothing was saved
+  startFairPlay(continued ? saved.play || estimatePlay() : null);
   drawAll();
 })();
