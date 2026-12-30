@@ -1,4 +1,8 @@
-// Online top 10, stored in Firebase. The game works normally without it.
+// Online top 10, stored in Firebase and shared by all games.
+// The games work normally without it. Each game says what to save and show:
+//   getResults()    the player's best results: [{ path, values }]
+//   getBoard()      the list to show: { path, sortBy, direction }
+//   formatResult()  the text shown next to a name
 (function () {
   // These values are public by design. firestore.rules is what protects the data.
   const CONFIG = {
@@ -13,7 +17,7 @@
   const TOP = 10;
   const NAME_KEY = '2048-name';
   const SKIP_KEY = '2048-name-skipped';
-  const SENT_KEY = '2048-sent'; // the last { name, score } saved online
+  const SENT_KEY = 'leaderboard-sent'; // what was last saved online, by path
 
   // ---------- Database ----------
 
@@ -36,25 +40,25 @@
     return connection;
   }
 
-  async function fetchTop() {
+  async function fetchTop({ path, sortBy, direction }) {
     const { auth, db, dbSdk } = await connect();
     const { query, collection, orderBy, limit, getDocs } = dbSdk;
     const result = await getDocs(
-      query(collection(db, 'scores'), orderBy('score', 'desc'), limit(TOP))
+      query(collection(db, path), orderBy(sortBy, direction), limit(TOP))
     );
     const uid = auth.currentUser?.uid;
     return result.docs.map((doc) => ({
       name: String(doc.data().name),
-      score: Number(doc.data().score),
+      values: doc.data(),
       mine: doc.id === uid,
     }));
   }
 
-  // Each player has one entry, stored under their anonymous user id.
-  async function saveScore(entry) {
+  // Each player has one entry per list, stored under their anonymous user id.
+  async function saveResult(path, entry) {
     const { auth, authSdk, db, dbSdk } = await connect();
     if (!auth.currentUser) await authSdk.signInAnonymously(auth);
-    await dbSdk.setDoc(dbSdk.doc(db, 'scores', auth.currentUser.uid), {
+    await dbSdk.setDoc(dbSdk.doc(db, path, auth.currentUser.uid), {
       ...entry,
       updatedAt: dbSdk.serverTimestamp(),
     });
@@ -62,7 +66,7 @@
 
   // ---------- Window ----------
 
-  function create({ storage, getBest }) {
+  function create({ storage, getResults, getBoard, formatResult }) {
     const dialog = document.getElementById('leaderboard');
     const listEl = document.getElementById('leaderboard-list');
     const statusEl = document.getElementById('leaderboard-status');
@@ -75,15 +79,24 @@
     let queue = Promise.resolve();
     let latestRefresh = 0;
 
-    // Sends the best score if it (or the nickname) changed since last time.
+    // Sends each best result that changed (or whose nickname changed) since last time.
     function sync() {
       const run = async () => {
-        const entry = { name: getName(), score: getBest() };
-        const sent = storage.get(SENT_KEY);
-        if (!entry.name || !entry.score) return;
-        if (sent && sent.name === entry.name && sent.score >= entry.score) return;
-        await saveScore(entry);
-        storage.set(SENT_KEY, entry);
+        const name = getName();
+        if (!name) return;
+        let failure = null;
+        for (const { path, values } of getResults()) {
+          const entry = { name, ...values };
+          const sent = storage.get(SENT_KEY) || {};
+          if (JSON.stringify(sent[path]) === JSON.stringify(entry)) continue;
+          try {
+            await saveResult(path, entry);
+            storage.set(SENT_KEY, { ...sent, [path]: entry });
+          } catch (error) {
+            failure = error; // still try the other results
+          }
+        }
+        if (failure) throw failure;
       };
       const result = queue.then(run);
       queue = result.catch(() => {}); // one failure must not block later saves
@@ -104,32 +117,35 @@
 
     function drawList(entries) {
       listEl.replaceChildren(
-        ...entries.map(({ name, score, mine }) => {
+        ...entries.map(({ name, values, mine }) => {
           const row = document.createElement('li');
           row.classList.toggle('mine', mine);
           const nameEl = document.createElement('span');
           nameEl.textContent = mine ? `${name} (you)` : name; // textContent keeps names safe
-          const scoreEl = document.createElement('strong');
-          scoreEl.textContent = score.toLocaleString();
-          row.append(nameEl, scoreEl);
+          const resultEl = document.createElement('strong');
+          resultEl.textContent = formatResult(values);
+          row.append(nameEl, resultEl);
           return row;
         })
       );
     }
 
-    function describe(entries, saveFailed) {
+    function describe(entries, path, saveFailed) {
       if (saveFailed) return "Your score couldn't be saved. It will be tried again later.";
       if (!entries.length) return 'No scores yet. Be the first!';
       const rank = entries.findIndex((entry) => entry.mine) + 1;
       if (rank) return `You're number ${rank}!`;
-      if (getName() && getBest()) {
-        return `Your best is ${getBest().toLocaleString()}. Beat ${entries.at(-1).score.toLocaleString()} to reach the top ${TOP}.`;
+      const own = getResults().find((result) => result.path === path);
+      if (getName() && own) {
+        return `Your best is ${formatResult(own.values)}. Beat ${formatResult(entries.at(-1).values)} to reach the top ${TOP}.`;
       }
       return '';
     }
 
     async function refresh() {
       const id = ++latestRefresh;
+      const board = getBoard();
+      listEl.replaceChildren();
       statusEl.textContent = 'Loading...';
       let saveFailed = false;
       try {
@@ -139,10 +155,10 @@
         console.warn('Score not saved online yet:', error);
       }
       try {
-        const entries = await fetchTop();
+        const entries = await fetchTop(board);
         if (id !== latestRefresh) return;
         drawList(entries);
-        statusEl.textContent = describe(entries, saveFailed);
+        statusEl.textContent = describe(entries, board.path, saveFailed);
       } catch (error) {
         if (id !== latestRefresh) return;
         console.warn('Leaderboard not loaded:', error);
@@ -185,9 +201,11 @@
     syncQuietly();
 
     return {
+      open,
+      refresh,
       sync: syncQuietly,
       gameOver() {
-        if (!getName() && getBest() && !storage.get(SKIP_KEY)) open();
+        if (!getName() && getResults().length && !storage.get(SKIP_KEY)) open();
         else syncQuietly();
       },
     };

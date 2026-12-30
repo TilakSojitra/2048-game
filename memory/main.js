@@ -61,6 +61,32 @@
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   }
 
+  // ---------- Leaderboard ----------
+  // Every level has its own list. `rank` sorts by moves first, then by time.
+
+  const MAX_SECONDS = 9999;
+  const levelSelect = $('leaderboard-level');
+  const boardPath = (level) => `memory/${level}/players`;
+
+  function getResults() {
+    return LEVELS.flatMap((_, i) => {
+      const best = bests[i + 1];
+      if (!best || best.moves > 999) return [];
+      const seconds = Math.min(best.seconds, MAX_SECONDS);
+      const values = { moves: best.moves, seconds, rank: best.moves * 10000 + seconds };
+      return [{ path: boardPath(i + 1), values }];
+    });
+  }
+
+  LEVELS.forEach((_, i) => levelSelect.add(new Option(`Level ${i + 1}`, i + 1)));
+
+  const leaderboard = window.Leaderboard.create({
+    storage,
+    getResults,
+    getBoard: () => ({ path: boardPath(levelSelect.value), sortBy: 'rank', direction: 'asc' }),
+    formatResult: ({ moves, seconds }) => `${moves} moves, ${formatTime(seconds)}`,
+  });
+
   // ---------- Drawing ----------
 
   function setBoardSize({ cols, rows }) {
@@ -111,6 +137,7 @@
     game = new MemoryGame(level);
     storage.set(LEVEL_KEY, level);
     setBoardSize(LEVELS[level - 1]);
+    levelSelect.value = level; // the leaderboard opens on the level being played
     cardEls = game.cards.map(createCard);
     cardsEl.replaceChildren(...cardEls);
     game.cards.forEach((_, index) => drawCard(index));
@@ -151,6 +178,7 @@
     if (isBest) {
       bests[game.level] = result;
       storage.set(BEST_KEY, bests);
+      leaderboard.sync();
     }
     drawInfo();
     $('win-title').textContent = hasNext()
@@ -189,6 +217,8 @@
     $('rules').showModal();
     clock.update();
   });
+  $('win-leaderboard').addEventListener('click', () => leaderboard.open());
+  levelSelect.addEventListener('change', () => leaderboard.refresh());
   $('play-again').addEventListener('click', () => {
     $('win').close();
     newGame(game.level);

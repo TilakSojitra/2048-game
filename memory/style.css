@@ -10,6 +10,23 @@ h1 { font-size: clamp(2rem, 10vw, 3.5rem); }
   margin: 0 0 8px;
 }
 
+#win form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+#leaderboard-level {
+  padding: 6px 8px;
+  border: 2px solid var(--button);
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
 button.quiet { background: #e6dccf; color: var(--text-dark); }
 button.quiet:hover { background: #dacdbd; }
 

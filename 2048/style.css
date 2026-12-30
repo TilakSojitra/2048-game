@@ -9,36 +9,6 @@
 
 .game { width: max(var(--board-size), min(300px, 100vw - 32px)); }
 
-.rules .name-form { text-align: left; }
-.name-form label { font-weight: 700; }
-.name-form div { display: flex; gap: 8px; margin: 6px 0; }
-.name-form input {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 10px;
-  border: 2px solid var(--button);
-  border-radius: 6px;
-  background: #fff;
-  color: inherit;
-  font: inherit; /* 16px, so phones don't zoom in */
-}
-.name-form input:focus-visible { outline: 3px solid #3b82c4; outline-offset: 1px; }
-
-.rules .leaderboard-list { margin: 16px 0; padding: 0; list-style: none; counter-reset: rank; }
-.rules .leaderboard-list li {
-  display: flex;
-  gap: 10px;
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: 5px;
-  counter-increment: rank;
-}
-.leaderboard-list li::before { content: counter(rank) "."; min-width: 1.6em; }
-.leaderboard-list li:nth-child(odd) { background: #f1ebdf; }
-.leaderboard-list li.mine { background: #edcf72; color: #4d3f10; }
-.leaderboard-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.leaderboard-list strong { font-variant-numeric: tabular-nums; }
-
 .board-wrap { display: flex; justify-content: center; }
 
 .board {

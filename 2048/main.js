@@ -37,7 +37,12 @@
 
   const game = new Game();
   let best = Number(storage.get(BEST_KEY)) || 0;
-  const leaderboard = window.Leaderboard.create({ storage, getBest: () => best });
+  const leaderboard = window.Leaderboard.create({
+    storage,
+    getResults: () => (best ? [{ path: 'scores', values: { score: best } }] : []),
+    getBoard: () => ({ path: 'scores', sortBy: 'score', direction: 'desc' }),
+    formatResult: ({ score }) => Number(score).toLocaleString(),
+  });
   const tileEls = new Map(); // tile id -> element
   let pending = null; // second half of the current move animation
 
