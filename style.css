@@ -109,6 +109,8 @@ button.link:hover { background: none; color: #000; }
   font: inherit; /* 16px, so phones don't zoom in */
 }
 .name-form input:focus-visible { outline: 3px solid #3b82c4; outline-offset: 1px; }
+.name-form .name-error { margin: 8px 0 0; color: #a81f12; font-weight: 700; }
+.name-form .name-error:empty { display: none; }
 
 #leaderboard-level {
   padding: 6px 8px;

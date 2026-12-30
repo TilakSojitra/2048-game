@@ -18,6 +18,9 @@
   const NAME_KEY = '2048-name';
   const SKIP_KEY = '2048-name-skipped';
   const SENT_KEY = 'leaderboard-sent'; // what was last saved online, by path
+  const OWNED_KEY = 'leaderboard-names'; // nicknames reserved by this player
+  // Keep in sync with firestore.rules.
+  const NAME_PATTERN = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}_.-]*( [\p{L}\p{M}\p{N}_.-]+)*$/u;
 
   // ---------- Database ----------
 
@@ -54,13 +57,59 @@
     }));
   }
 
-  // Each player has one entry per list, stored under their anonymous user id.
-  async function saveResult(path, entry) {
+  async function signIn() {
     const { auth, authSdk, db, dbSdk } = await connect();
     if (!auth.currentUser) await authSdk.signInAnonymously(auth);
-    await dbSdk.setDoc(dbSdk.doc(db, path, auth.currentUser.uid), {
+    return { uid: auth.currentUser.uid, db, dbSdk };
+  }
+
+  // Each player has one entry per list, stored under their anonymous user id.
+  async function saveResult(path, entry) {
+    const { uid, db, dbSdk } = await signIn();
+    await dbSdk.setDoc(dbSdk.doc(db, path, uid), {
       ...entry,
       updatedAt: dbSdk.serverTimestamp(),
+    });
+  }
+
+  // ---------- Nicknames ----------
+  // Each nickname is reserved for one player, ignoring capital letters.
+
+  // Only A-Z, because that is all lower() changes in firestore.rules.
+  const nameKey = (name) => name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+
+  class NameTakenError extends Error {}
+
+  // Throws NameTakenError if the nickname belongs to someone else.
+  async function reserveName(name, isNew) {
+    const { uid, db, dbSdk } = await signIn();
+    const { doc, getDoc, setDoc, getDocs, query, collection, where, limit } = dbSdk;
+    const ref = doc(db, 'names', nameKey(name));
+
+    const isMine = async () => {
+      const saved = await getDoc(ref);
+      if (saved.exists() && saved.data().uid !== uid) throw new NameTakenError(name);
+      return saved.exists() && saved.data().name === name;
+    };
+    if (await isMine()) return;
+
+    if (isNew) {
+      // Players from before nicknames were reserved may not have come back yet.
+      const old = await getDocs(query(collection(db, 'scores'), where('name', '==', name), limit(2)));
+      if (old.docs.some((entry) => entry.id !== uid)) throw new NameTakenError(name);
+    }
+    try {
+      await setDoc(ref, { name, uid });
+    } catch (error) {
+      await isMine(); // someone may have taken it a moment ago
+      throw error;
+    }
+  }
+
+  async function releaseName(key) {
+    const { db, dbSdk } = await signIn();
+    await dbSdk.deleteDoc(dbSdk.doc(db, 'names', key)).catch((error) => {
+      if (error.code !== 'permission-denied') throw error; // otherwise it isn't ours any more
     });
   }
 
@@ -75,20 +124,65 @@
     const playerEl = document.getElementById('player');
     const playerNameEl = document.getElementById('player-name');
 
+    const saveBtn = form.querySelector('button');
+    const errorEl = document.createElement('p');
+    errorEl.className = 'name-error';
+    errorEl.setAttribute('role', 'alert');
+    form.append(errorEl);
+
     const getName = () => storage.get(NAME_KEY) || '';
     let queue = Promise.resolve();
     let latestRefresh = 0;
+    let nameTaken = false; // the saved nickname turned out to be someone else's
+
+    // Runs one task at a time. A failure must not block later ones.
+    function enqueue(task) {
+      const result = queue.then(task);
+      queue = result.catch(() => {});
+      return result;
+    }
+
+    async function reserve(name, isNew) {
+      await reserveName(name, isNew);
+      const key = nameKey(name);
+      const owned = storage.get(OWNED_KEY) || [];
+      if (!owned.includes(key)) storage.set(OWNED_KEY, [...owned, key]);
+    }
+
+    // Everything that should be online: this game's results, and what was
+    // already sent for the other games, in case the nickname changed.
+    function getEntries(name) {
+      const entries = new Map();
+      for (const [path, entry] of Object.entries(storage.get(SENT_KEY) || {})) {
+        entries.set(path, { ...entry, name });
+      }
+      for (const { path, values } of getResults()) entries.set(path, { name, ...values });
+      return [...entries];
+    }
 
     // Sends each best result that changed (or whose nickname changed) since last time.
     function sync() {
-      const run = async () => {
+      return enqueue(async () => {
         const name = getName();
         if (!name) return;
+        const key = nameKey(name);
+        const isSent = ([path, entry]) =>
+          JSON.stringify((storage.get(SENT_KEY) || {})[path]) === JSON.stringify(entry);
+        const unsent = getEntries(name).filter((item) => !isSent(item));
+        const owned = storage.get(OWNED_KEY) || [];
+        if (!unsent.length && owned.length === 1 && owned[0] === key) return;
+
+        try {
+          await reserve(name, false);
+        } catch (error) {
+          nameTaken = error instanceof NameTakenError;
+          throw error;
+        }
+        nameTaken = false;
+
         let failure = null;
-        for (const { path, values } of getResults()) {
-          const entry = { name, ...values };
+        for (const [path, entry] of unsent) {
           const sent = storage.get(SENT_KEY) || {};
-          if (JSON.stringify(sent[path]) === JSON.stringify(entry)) continue;
           try {
             await saveResult(path, entry);
             storage.set(SENT_KEY, { ...sent, [path]: entry });
@@ -97,10 +191,13 @@
           }
         }
         if (failure) throw failure;
-      };
-      const result = queue.then(run);
-      queue = result.catch(() => {}); // one failure must not block later saves
-      return result;
+
+        // Old nicknames are given up only once no list shows them any more.
+        for (const old of storage.get(OWNED_KEY) || []) {
+          if (old !== key) await releaseName(old);
+        }
+        storage.set(OWNED_KEY, [key]);
+      });
     }
 
     // For automatic saves: if offline, it's sent on the next visit or reconnect.
@@ -113,6 +210,11 @@
       playerEl.hidden = show;
       playerNameEl.textContent = getName();
       input.value = getName();
+      errorEl.textContent = '';
+    }
+
+    function showTaken(name) {
+      errorEl.textContent = `Someone already uses "${name}". Please pick another nickname.`;
     }
 
     function drawList(entries) {
@@ -152,6 +254,10 @@
         await sync();
       } catch (error) {
         saveFailed = true;
+        if (id === latestRefresh && error instanceof NameTakenError) {
+          showForm(true);
+          showTaken(getName());
+        }
         console.warn('Score not saved online yet:', error);
       }
       try {
@@ -173,17 +279,34 @@
       refresh();
     }
 
-    form.addEventListener('submit', (event) => {
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const name = input.value.trim().replace(/\s+/g, ' ');
-      if (!name) {
-        input.value = '';
+      if (saveBtn.disabled) return;
+      const name = input.value.normalize('NFC').trim().replace(/\s+/g, ' ');
+      if (!NAME_PATTERN.test(name)) {
+        errorEl.textContent = 'Use letters and numbers. Spaces and _ . - are fine too, but not at the start.';
         input.focus();
         return;
       }
-      storage.set(NAME_KEY, name);
-      showForm(false);
-      refresh();
+      errorEl.textContent = '';
+      saveBtn.disabled = true;
+      try {
+        await enqueue(() => reserve(name, name !== getName()));
+        storage.set(NAME_KEY, name);
+        nameTaken = false;
+        showForm(false);
+        refresh();
+      } catch (error) {
+        if (error instanceof NameTakenError) {
+          showTaken(name);
+        } else {
+          console.warn('Nickname not saved:', error);
+          errorEl.textContent = "Your nickname couldn't be saved. Check your connection and try again.";
+        }
+        input.focus();
+      } finally {
+        saveBtn.disabled = false;
+      }
     });
 
     document.getElementById('change-name').addEventListener('click', () => {
@@ -205,7 +328,10 @@
       refresh,
       sync: syncQuietly,
       gameOver() {
-        if (!getName() && getResults().length && !storage.get(SKIP_KEY)) open();
+        if (nameTaken) {
+          nameTaken = false; // ask once, not after every game
+          open();
+        } else if (!getName() && getResults().length && !storage.get(SKIP_KEY)) open();
         else syncQuietly();
       },
     };
